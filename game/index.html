@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clockwork Lighthouse — a point-and-click adventure</title>
+<style>
+  :root {
+    --ink: #dfe9f2;
+    --muted: #9db0c4;
+    --gold: #e8b64c;
+    --gold-bright: #f7c948;
+    --panel: #141a26;
+    --panel-edge: #2c3a52;
+    --night: #0a1230;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: linear-gradient(180deg, #070d1f 0%, #0a1230 55%, #0d1a3d 100%);
+    color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height: 100vh;
+  }
+  .page { max-width: 960px; margin: 0 auto; padding: 12px 16px 24px; }
+  header { text-align: center; margin-bottom: 10px; }
+  h1 { margin: 4px 0 2px; font-size: 30px; letter-spacing: 1px; color: var(--gold-bright); }
+  .subtitle { margin: 0; color: var(--muted); font-style: italic; }
+  .objectives {
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 10px 0;
+  }
+  .objectives h2 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--gold); }
+  .objectives ul { margin: 0; padding-left: 4px; list-style: none; }
+  .objectives li { padding: 2px 0; color: var(--ink); }
+  .objectives li.done { color: #8fc98f; text-decoration: line-through; }
+  .stage-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border: 2px solid var(--panel-edge); border-radius: 8px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #stage svg { width: 100%; height: 100%; display: block; }
+  .star { animation: twinkle 3s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  /* The lamp only shows its flame and glow once lit; the soot only while dirty. */
+  .lamp-flame, .lamp-glow { display: none; }
+  #stage.lit .lamp-flame, #stage.lit .lamp-glow { display: block; }
+  #stage:not(.sooty) .lamp-soot { display: none; }
+  #hotspots { position: absolute; inset: 0; }
+  .hotspot {
+    position: absolute;
+    background: rgba(232, 182, 76, 0.06);
+    border: 2px dashed rgba(232, 182, 76, 0.55);
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 0;
+  }
+  .hotspot:hover, .hotspot:focus-visible {
+    background: rgba(232, 182, 76, 0.18);
+    border-color: var(--gold-bright);
+    border-style: solid;
+    outline: 2px solid var(--gold-bright);
+    outline-offset: 1px;
+  }
+  .hotspot-label {
+    position: absolute;
+    top: 2px; left: 2px;
+    background: rgba(10, 18, 48, 0.85);
+    color: var(--gold-bright);
+    font-size: 11px;
+    font-family: Georgia, serif;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(232, 182, 76, 0.6);
+    white-space: nowrap;
+  }
+  .scene-title {
+    position: absolute;
+    top: 8px; right: 10px;
+    background: rgba(10, 18, 48, 0.85);
+    color: var(--ink);
+    font-size: 13px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--panel-edge);
+  }
+  #message {
+    min-height: 24px;
+    margin: 10px 0 4px;
+    font-size: 16px;
+  }
+  #dialogue {
+    min-height: 22px;
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-style: italic;
+    color: var(--gold-bright);
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .controls button {
+    font-family: Georgia, serif;
+    font-size: 15px;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--panel-edge);
+    border-radius: 6px;
+    padding: 7px 14px;
+    cursor: pointer;
+  }
+  .controls button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-bright); }
+  .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .controls button.active { border-color: var(--gold-bright); color: var(--gold-bright); background: #1d2740; }
+  #clicks { margin-left: auto; color: var(--muted); font-size: 15px; }
+  .satchel {
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .satchel h2 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--gold); }
+  #inventory { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; align-items: center; }
+  .inventory-empty { color: var(--muted); font-style: italic; }
+  .inventory-item {
+    display: flex; align-items: center; gap: 8px;
+    font-family: Georgia, serif; font-size: 15px;
+    background: #1d2740; color: var(--ink);
+    border: 1px solid var(--panel-edge); border-radius: 6px;
+    padding: 6px 12px 6px 8px; cursor: pointer;
+  }
+  .inventory-item:hover { border-color: var(--gold); }
+  .inventory-item.selected { border-color: var(--gold-bright); outline: 2px solid var(--gold-bright); background: #2a3550; }
+  .inventory-icon { width: 28px; height: 28px; display: inline-block; }
+  .inventory-icon svg { width: 100%; height: 100%; }
+  #selectedNote { margin: 6px 0 0; color: var(--muted); font-size: 14px; font-style: italic; }
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(4, 8, 20, 0.88);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+  .overlay-card {
+    max-width: 520px; margin: 16px;
+    background: var(--panel);
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    padding: 24px 28px;
+    text-align: center;
+  }
+  .overlay-card h2 { color: var(--gold-bright); margin: 0 0 10px; font-size: 26px; }
+  .overlay-card p { font-size: 17px; line-height: 1.5; }
+  .overlay-card button {
+    font-family: Georgia, serif; font-size: 16px;
+    background: var(--gold); color: #14181f;
+    border: none; border-radius: 6px; padding: 10px 22px; cursor: pointer;
+  }
+  .overlay-card button:hover { background: var(--gold-bright); }
+  footer { margin-top: 14px; text-align: center; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>The Clockwork Lighthouse</h1>
+    <p class="subtitle">A point-and-click adventure on a stormy night — relight the lamp before the ship reaches the rocks.</p>
+  </header>
+
+  <section class="objectives" aria-label="Objectives">
+    <h2>Objectives</h2>
+    <ul id="objectives"></ul>
+  </section>
+
+  <div class="stage-wrap">
+    <div id="stage"></div>
+    <div id="hotspots"></div>
+    <div class="scene-title" id="sceneTitle">The Dock</div>
+  </div>
+
+  <p id="message" aria-live="polite"></p>
+  <p id="dialogue" aria-live="polite"></p>
+
+  <div class="controls">
+    <button type="button" id="btnDock">Dock</button>
+    <button type="button" id="btnGround">Ground Floor</button>
+    <button type="button" id="btnLamp">Lamp Room</button>
+    <button type="button" id="btnRestart">Restart</button>
+    <span id="clicks">Clicks: 0</span>
+  </div>
+
+  <section class="satchel" aria-label="Inventory satchel">
+    <h2>Satchel</h2>
+    <div id="inventory"></div>
+    <p id="selectedNote"></p>
+  </section>
+
+  <footer>All art is drawn inline in this page. No network, no outside assets.</footer>
+</div>
+
+<div class="overlay hidden" id="winOverlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="overlay-card">
+    <h2 id="winTitle">The Lamp Burns Again!</h2>
+    <p>The beam sweeps out over the bay and the ship turns away from the rocks, safe at last. The keeper claps you on the shoulder as the gull wheels through the light.</p>
+    <p id="winClicks"></p>
+    <button type="button" id="btnWinRestart">Play again</button>
+  </div>
+</div>
+
+<script src="state.js"></script>
+<script src="scenes.js"></script>
+<script src="puzzle.js"></script>
+<script src="render.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
